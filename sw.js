@@ -1,6 +1,6 @@
 // Primero la red (para que siempre llegue la versión nueva); si no hay señal, lo guardado.
-const CACHE = 'moldes-v48';
-const BASE = ['./', 'index.html', 'app.css', 'app.js', 'render.js', 'cochera.js', 'glamping.js', 'bolso.js', 'tres.js', 'inicio.js', 'fondo/carpa-blanca.jpg', 'icons/logo-oscuro.png', 'manifest.webmanifest', 'icons/logo-claro.png', 'icons/icon-192.png'];
+const CACHE = 'moldes-v49';
+const BASE = ['./', 'index.html', 'app.css', 'app.js', 'render.js', 'cochera.js', 'glamping.js', 'bolso.js', 'tres.js', 'cuentas.js', 'inicio.js', 'fondo/carpa-blanca.jpg', 'icons/logo-oscuro.png', 'manifest.webmanifest', 'icons/logo-claro.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));

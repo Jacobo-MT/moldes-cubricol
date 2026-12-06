@@ -21,7 +21,7 @@ const MODULOS = [
     ico: '<path d="M4 21V9l8-6 8 6v12M4 9h16M8 21v-8h8v8M12 3v18"/>' },
   { id: 'cortes', t: 'Carpa y sus cortes', d: 'Moldes, curva, patas y rollo', c: 'rojo', listo: true,
     ico: '<path d="M3 20V13Q8 12 12 4Q16 12 21 13V20Z"/><path d="M6 20l3-7M18 20l-3-7"/>' },
-  { id: 'cotizar', t: 'Cotizaciones', d: 'Precio por lona, tubo y mano de obra', c: 'tinta', listo: false,
+  { id: 'cotizar', t: 'Cuentas', d: 'Cotizar, pagos, alquileres y el mes', c: 'tinta', listo: true,
     ico: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/>' },
   { id: 'catalogo', t: 'Proyectos', d: 'Catálogo con render y medidas', c: 'lona', listo: true,
     ico: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>' },
@@ -67,6 +67,7 @@ const clicInicio = e => {
     const id = m.dataset.mod;
     if (id === 'cortes') ir('carpa');
     else if (id === 'catalogo') ir('proyectos');
+    else if (id === 'cotizar') ir('cuentas');
     else { m.classList.remove('nada'); void m.offsetWidth; m.classList.add('nada'); }
   } else if (r) abrirRender(r.dataset.render);
   else if (i) ir(i.dataset.ir);
