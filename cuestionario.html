@@ -42,6 +42,13 @@
   #copiar { background:#e4e9ef; color:#1b2330; }
   .aviso { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#1b2330; color:#fff; padding:10px 16px; border-radius:20px; font-size:15px; opacity:0; transition:opacity .3s; pointer-events:none; z-index:9; }
   .aviso.ver { opacity:1; }
+  .panel { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; z-index:20; }
+  .panel.ver { display:flex; }
+  .hoja { background:#fff; width:100%; max-width:720px; margin:0 auto; border-radius:16px 16px 0 0; padding:18px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .hoja p { font-size:15px; color:#334; }
+  .parte { display:block; width:100%; margin:8px 0; padding:14px; border:0; border-radius:10px; font:inherit; font-weight:700; background:#25d366; color:#fff; }
+  .parte.ya { background:#e4e9ef; color:#1d8a4e; }
+  #cerrar { width:100%; margin-top:6px; padding:12px; border:0; background:none; font:inherit; color:#667; }
   .guardado { font-size:13px; color:var(--ok); text-align:center; margin-top:8px; }
 </style>
 </head>
@@ -76,6 +83,14 @@
   <button id="wpp">Enviar por WhatsApp</button>
 </footer>
 <div class="aviso" id="aviso"></div>
+<div class="panel" id="panel">
+  <div class="hoja">
+    <b>Enviar por partes</b>
+    <p>WhatsApp corta los mensajes muy largos, por eso va en partes. Toquen cada botón <b>en orden</b>, envíen el mensaje en el chat y vuelvan a esta página para la siguiente.</p>
+    <div id="botones"></div>
+    <button id="cerrar">Cerrar</button>
+  </div>
+</div>
 
 <script>
 // Pregunta simple: ['texto', 'pista', 'l' si es texto largo]
@@ -269,12 +284,14 @@ quien.value = datos.quien || '';
 quien.addEventListener('input', () => { datos.quien = quien.value; guardar(); });
 progreso();
 
-function texto() {
-  const L = ['*RESPUESTAS CUESTIONARIO CUBRICOL*'];
-  if (datos.quien) L.push('Lo llenó: ' + datos.quien);
-  L.push('Fecha: ' + new Date().toLocaleDateString('es-CO'));
+// Cada sección es un bloque de texto; se juntan en partes cortas para que WhatsApp no las corte.
+function bloques() {
+  const cab = ['*RESPUESTAS CUESTIONARIO CUBRICOL*'];
+  if (datos.quien) cab.push('Lo llenó: ' + datos.quien);
+  cab.push('Fecha: ' + new Date().toLocaleDateString('es-CO'));
+  const B = [cab.join('\n')];
   SECCIONES.forEach(([titulo, items]) => {
-    L.push('', '*' + titulo.toUpperCase() + '*');
+    const L = ['*' + titulo.toUpperCase() + '*'];
     items.forEach(it => {
       if (Array.isArray(it)) {
         L.push(`${it.n}. ${it[0]}: ${(datos[it.n] || '').trim() || '—'}`);
@@ -285,8 +302,25 @@ function texto() {
         filas.forEach((f, i) => L.push(`   ${i + 1}) ` + it.cols.map((c, j) => `${c}: ${(f[j] || '').trim() || '—'}`).join(' | ')));
       }
     });
+    B.push(L.join('\n'));
   });
-  return L.join('\n');
+  return B;
+}
+function texto() { return bloques().join('\n\n'); }
+
+const MAX = 3000;   // caracteres por mensaje: los enlaces de WhatsApp se cortan si son muy largos
+function partes() {
+  const P = []; let act = '';
+  const meter = (t, sep) => {
+    if (act && (act + sep + t).length > MAX) { P.push(act); act = t; }
+    else act = act ? act + sep + t : t;
+  };
+  bloques().forEach(b => {
+    if (b.length <= MAX) meter(b, '\n\n');
+    else b.split('\n').forEach((l, i) => meter(l, i ? '\n' : '\n\n'));   // sección larga: se parte por renglones
+  });
+  if (act) P.push(act);
+  return P.map((p, i) => `*(Parte ${i + 1} de ${P.length})*\n` + p);
 }
 
 function aviso(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); setTimeout(() => a.classList.remove('ver'), 2500); }
@@ -295,9 +329,25 @@ $('#copiar').onclick = async () => {
   try { await navigator.clipboard.writeText(texto()); aviso('Copiado. Péguenlo en el chat de WhatsApp.'); }
   catch { const t = document.createElement('textarea'); t.value = texto(); document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); aviso('Copiado. Péguenlo en el chat de WhatsApp.'); }
 };
-$('#wpp').onclick = () => {
-  window.location.href = 'https://wa.me/?text=' + encodeURIComponent(texto());
-};
+
+const panel = $('#panel');
+function pintarPanel() {
+  const P = partes(), env = datos._enviadas || [];
+  const cont = $('#botones'); cont.innerHTML = '';
+  P.forEach((p, i) => {
+    const b = document.createElement('button');
+    const ya = env.includes(i);
+    b.className = 'parte' + (ya ? ' ya' : '');
+    b.textContent = (ya ? '✓ Enviada · ' : 'Enviar ') + `parte ${i + 1} de ${P.length}`;
+    b.onclick = () => {
+      datos._enviadas = [...new Set([...(datos._enviadas || []), i])]; guardar(); pintarPanel();
+      window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p);
+    };
+    cont.appendChild(b);
+  });
+}
+$('#wpp').onclick = () => { pintarPanel(); panel.classList.add('ver'); };
+$('#cerrar').onclick = () => panel.classList.remove('ver');
 </script>
 </body>
 </html>
