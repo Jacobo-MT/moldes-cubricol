@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=51">
+<link rel="stylesheet" href="app.css?v=52">
 </head>
 <body>
 
@@ -35,16 +35,21 @@
 
 <div id="app" hidden>
   <header class="barra">
-    <button class="btn-inicio" id="btnInicio" aria-label="Volver al menú principal">
+    <button class="btn-ico" id="btnInicio" aria-label="Volver al menú principal">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M3 11 12 4l9 7M5.5 9.5V20h5v-6h3v6h5V9.5"/></svg>
-      <span>Inicio</span>
     </button>
     <img src="icons/logo-claro.png" alt="Carpas Cubricol" class="barra-logo">
-    <button class="pill" id="pillCarpa" aria-label="Cambiar carpa"></button>
-    <button class="pill pill-render" id="btnRender" hidden aria-label="Ver el render animado">▶ Render</button>
-    <button class="engranaje" id="btnAjustes" aria-label="Ajustes del taller">
-      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L14.9 3h-4l-.4 2.9a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.4 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5zM12.9 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
-    </button>
+    <button class="pill" id="pillCarpa" aria-label="Elegir otro diseño"></button>
+    <div class="menu-barra">
+      <button class="btn-ico" id="btnMenu" aria-label="Más opciones" aria-expanded="false" aria-controls="menuBarra">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>
+      </button>
+      <div class="menu-lista" id="menuBarra" hidden>
+        <button id="btnDisenos">▦ Otros diseños</button>
+        <button id="btnRender" hidden>▶ Ver render</button>
+        <button id="btnAjustes">⚙ Ajustes del taller</button>
+      </div>
+    </div>
   </header>
 
   <main class="contenido">
@@ -256,13 +261,13 @@
   </div>
 </div>
 
-<script src="app.js?v=51"></script>
-<script src="render.js?v=51"></script>
-<script src="cochera.js?v=51"></script>
-<script src="glamping.js?v=51"></script>
-<script src="bolso.js?v=51"></script>
-<script src="tres.js?v=51"></script>
-<script src="cuentas.js?v=51"></script>
-<script src="inicio.js?v=51"></script>
+<script src="app.js?v=52"></script>
+<script src="render.js?v=52"></script>
+<script src="cochera.js?v=52"></script>
+<script src="glamping.js?v=52"></script>
+<script src="bolso.js?v=52"></script>
+<script src="tres.js?v=52"></script>
+<script src="cuentas.js?v=52"></script>
+<script src="inicio.js?v=52"></script>
 </body>
 </html>

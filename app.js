@@ -328,13 +328,14 @@ function pintar() {
   guardarLS('puntos', st.puntos);
 }
 
-// vistas de la plegable (los cortes): solo ahí la etiqueta de arriba sirve para cambiar la carpa
-const VISTAS_PLEGABLE = ['carpa', 'piezas', 'curva', 'patas', 'lona'];
+// la etiqueta de arriba lleva a «¿Qué carpa vas a cortar?» (los diseños), menos en Cuentas, donde solo es el nombre
+const SIN_DISENOS = ['cuentas'];
 function ir(v, desdeAtras = false) {
   // cada pantalla queda en el historial: el botón «atrás» del celular vuelve a la anterior y no cierra la app
   if (!desdeAtras && history.state?.v !== v) history[history.state ? 'pushState' : 'replaceState']({ v }, '');
   st.vista = v;
-  $('#pillCarpa').classList.toggle('pill-fija', !VISTAS_PLEGABLE.includes(v));
+  $('#pillCarpa').classList.toggle('pill-fija', SIN_DISENOS.includes(v));
+  cerrarMenu();
   $$('.vista[id^="v-"]').forEach(s => { s.hidden = s.id !== 'v-' + v; });
   $$('#tabs button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $('#tabs').hidden = v === 'inicio' || v === 'proyectos' || v === 'cochera' || v === 'glamping' || v === 'bolso' || v === 'tres' || v === 'cuentas';
@@ -370,7 +371,15 @@ $$('.stepper button').forEach(b => b.addEventListener('click', () => {
 }));
 ['largo', 'ancho'].forEach(id => $('#' + id).addEventListener('change', e => fijarMedida(id, parseFloat(String(e.target.value).replace(',', '.')) || 3)));
 $('#verMoldes').addEventListener('click', () => ir('piezas'));
-$('#pillCarpa').addEventListener('click', () => { if (VISTAS_PLEGABLE.includes(st.vista)) ir('carpa'); });
+$('#pillCarpa').addEventListener('click', () => { if (!SIN_DISENOS.includes(st.vista)) ir('carpa'); });
+// menú de los 3 puntos: otros diseños, render y ajustes
+function cerrarMenu() { $('#menuBarra').hidden = true; $('#btnMenu').setAttribute('aria-expanded', 'false'); }
+$('#btnMenu').addEventListener('click', e => {
+  e.stopPropagation(); const abrir = $('#menuBarra').hidden;
+  $('#menuBarra').hidden = !abrir; $('#btnMenu').setAttribute('aria-expanded', String(abrir));
+});
+document.addEventListener('click', e => { if (!e.target.closest('.menu-barra')) cerrarMenu(); });
+$('#btnDisenos').addEventListener('click', () => ir('carpa'));
 $('#btnInicio').addEventListener('click', () => ir('inicio'));
 window.addEventListener('popstate', e => { if (!$('#app').hidden) ir(e.state?.v || 'inicio', true); });
 

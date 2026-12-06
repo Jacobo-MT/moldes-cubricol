@@ -56,7 +56,7 @@ function abrirRender(clave, i = 0) {
 }
 function cerrarRender() { MR.v.pause(); $('#modalRender').hidden = true; }
 
-$('#btnRender').addEventListener('click', () => abrirRender(st.vista));
+$('#btnRender').addEventListener('click', () => { cerrarMenu(); abrirRender(st.vista); });
 $('#mrCerrar').addEventListener('click', cerrarRender);
 $('#modalRender').addEventListener('click', e => { if (e.target.id === 'modalRender') cerrarRender(); });
 $('#mrTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) mrCarga([...$$('#mrTabs button')].indexOf(b)); });
