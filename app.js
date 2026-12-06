@@ -328,8 +328,13 @@ function pintar() {
   guardarLS('puntos', st.puntos);
 }
 
-function ir(v) {
+// vistas de la plegable (los cortes): solo ahí la etiqueta de arriba sirve para cambiar la carpa
+const VISTAS_PLEGABLE = ['carpa', 'piezas', 'curva', 'patas', 'lona'];
+function ir(v, desdeAtras = false) {
+  // cada pantalla queda en el historial: el botón «atrás» del celular vuelve a la anterior y no cierra la app
+  if (!desdeAtras && history.state?.v !== v) history[history.state ? 'pushState' : 'replaceState']({ v }, '');
   st.vista = v;
+  $('#pillCarpa').classList.toggle('pill-fija', !VISTAS_PLEGABLE.includes(v));
   $$('.vista[id^="v-"]').forEach(s => { s.hidden = s.id !== 'v-' + v; });
   $$('#tabs button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $('#tabs').hidden = v === 'inicio' || v === 'proyectos' || v === 'cochera' || v === 'glamping' || v === 'bolso' || v === 'tres' || v === 'cuentas';
@@ -365,7 +370,9 @@ $$('.stepper button').forEach(b => b.addEventListener('click', () => {
 }));
 ['largo', 'ancho'].forEach(id => $('#' + id).addEventListener('change', e => fijarMedida(id, parseFloat(String(e.target.value).replace(',', '.')) || 3)));
 $('#verMoldes').addEventListener('click', () => ir('piezas'));
-$('#pillCarpa').addEventListener('click', () => ir('carpa'));
+$('#pillCarpa').addEventListener('click', () => { if (VISTAS_PLEGABLE.includes(st.vista)) ir('carpa'); });
+$('#btnInicio').addEventListener('click', () => ir('inicio'));
+window.addEventListener('popstate', e => { if (!$('#app').hidden) ir(e.state?.v || 'inicio', true); });
 
 // render animado de cada módulo (video corto hecho en Blender)
 const RENDERS = {
