@@ -1,16 +1,15 @@
 'use strict';
 // =================== Cuentas de Cubricol ===================
-// 6-dic-2026.
+// 6-dic-2026 · v50 (6-dic): precio como lo cobran ellos.
 //
 // Cómo se calcula el precio de un trabajo:
-//   costo = material + gastos del trabajo (ayudantes, comida, instalación, tornillería…)
-//         + su parte de los gastos fijos del mes + su parte del sueldo de los dueños
-//   La "parte" se reparte por días: (gastos fijos + deudas + sueldos del mes) ÷ días-trabajo que caben en el mes × días del trabajo.
-//   precio = costo ÷ (1 − impuestos − ganancia)
+//   costo = material + ayudantes (con su comida) + instalación (recoge / en Bogotá / fuera)
+//   precio = costo + % de ganancia sobre el costo (ellos cobran ~30 %)
+//   El precio NO lleva sueldo de los dueños, ni deudas, ni gastos fijos, ni impuestos (son exentos del IVA).
 //
-// Cuando llega un pago: primero se cubre el material y los gastos del trabajo (para poder comprar),
-// lo demás se reparte en proporción entre gastos fijos, sueldos, impuestos y ganancia;
-// la ganancia se parte en colchón, carpas nuevas y ganancia libre.
+// Cuando llega un pago: primero se cubre el costo del trabajo (para poder comprar);
+// lo demás es ganancia y se parte en: gastos fijos y deudas, colchón, carpas nuevas y ganancia libre.
+// Las deudas y los gastos fijos salen de un % de las ganancias que se va sumando en el mes.
 
 // La app NO trae ningún número del negocio: el repositorio es público.
 // La primera vez, un formulario paso a paso les pide sus datos; quedan guardados solo en ese celular
@@ -22,39 +21,48 @@ const CU_FIJOS = [['Arriendo', 'mes'], ['Luz', 'mes'], ['Agua', 'mes'], ['Gas', 
   ['Soldadura, gas y discos', 'mes'], ['Pintura', 'mes'], ['Arreglos de máquinas', 'año'], ['Compras que salen de improviso', 'año']];
 const CU_TPL = {   // fila vacía de cada lista (para «+ Agregar»)
   fijos: { n: '', v: 0, p: 'mes', neg: 100 }, deudas: { n: '', v: 0, neg: 100 }, maquinas: { n: '', v: 0, anos: 10 },
-  lonas: { n: '', ancho: 0, v: 0 }, tubos: { n: '', v: 0 }, tipos: { n: '', lm: 0, w: 0, ayu: 0, inst: 0 },
-  alquiler: { n: '', cant: 0, costo: 0, dias: 0, precio: 0, extra: 0, lavado: 0, pers: 1, horas: 0 },
+  lonas: { n: '', ancho: 0, v: 0 }, tubos: { n: '', v: 0 }, tipos: { n: '', ayu: 0, inst: 0 },
+  alquiler: { n: '', cant: 0, costo: 0, precio: 0, extra: 0, lavado: 0, pers: 1, horas: 0 },
 };
 const CU_DEF = {
-  version: 2, listo: false, paso: 0,
-  nomL: '', nomE: '',                   // nombres de quien hace las lonas y quien hace la estructura
-  diaLM: 0, diaW: 0, diaAyu: 0, almuerzo: 0, refrigerio: 0, diasMes: 26,
-  proyMes: 0, diasProy: 0, retazo: 0, recorte: 0,
-  impuestos: 4, margen: 15, repCol: 40, repCre: 30, colchonMeses: 3, metaCarpas: 0,
+  version: 3, listo: false, paso: 0,
+  diaAyu: 0, almuerzo: 0, refrigerio: 0,
+  proyMes: 0, retazo: 0, recorte: 0,
+  margen: 30, repFij: 50, repCol: 20, repCre: 15, colchonMeses: 3, metaCarpas: 0,
   fijos: CU_FIJOS.map(([n, p]) => ({ n, v: 0, p, neg: 100 })),
   deudas: [], maquinas: [], lonas: [], tubos: [],
   cremallera: 0, tornilleria: 0,
-  tipos: ['Plegable', 'Fija', 'Cochera', 'Glamping', 'Hangar'].map(n => ({ n, lm: 0, w: 0, ayu: 0, inst: 0 })),
+  tipos: ['Plegable', 'Fija', 'Cochera', 'Glamping', 'Hangar'].map(n => ({ n, ayu: 0, inst: 0 })),
   alquiler: [],
-  vida: 25, transpCiudad: 0, transpFuera: 0,
+  vida: 25, transpCiudad: 0, transpFuera: 0, diaFuera: 0,
 };
-const cuNL = () => CU.c.nomL || 'Lonas', cuNE = () => CU.c.nomE || 'Estructura';
-const cuNs = () => CU.c.nomL && CU.c.nomE ? `${CU.c.nomL} y ${CU.c.nomE}` : 'ustedes';
 const pct = (a, b) => b > 0 ? Math.min(100, a / b * 100) : 0;
 const div0 = (a, b) => b > 0 ? a / b : 0;
+const ENTREGA = [['recoge', 'El cliente recoge'], ['ciudad', 'Instalación en Bogotá'], ['fuera', 'Instalación fuera de Bogotá']];
 
 const BOLS = {
   mat: { t: 'Material y gastos del trabajo', c: '#5462b4' },
   fij: { t: 'Gastos fijos y deudas', c: '#39444b' },
-  sue: { t: 'Sueldo de ustedes', c: '#1f8f4e' },
-  imp: { t: 'Impuestos', c: '#b8860b' },
   col: { t: 'Colchón', c: '#7a4fb5' },
   cre: { t: 'Carpas nuevas y máquinas', c: '#d9232a' },
   lib: { t: 'Ganancia libre', c: '#0f9fa8' },
 };
+const cuLibre = () => Math.max(0, 100 - CU.c.repFij - CU.c.repCol - CU.c.repCre);
+// reparte una ganancia en los 4 bolsillos
+const cuPartirGan = g => ({ fij: g * CU.c.repFij / 100, col: g * CU.c.repCol / 100, cre: g * CU.c.repCre / 100, lib: g * cuLibre() / 100 });
+
+// datos guardados con la versión anterior (precio con sueldo e impuestos): se pasan a la nueva forma
+function cuMigrar(c) {
+  if ((c.version || 0) < 3) {
+    if (c.margen === 15) c.margen = 30;
+    if (c.repCol === 40 && c.repCre === 30) { c.repCol = 20; c.repCre = 15; }
+    c.version = 3;
+  }
+  return c;
+}
 
 const CU = {
-  c: { ...structuredClone(CU_DEF), ...leerLS('cuentasCfg', {}) },
+  c: cuMigrar({ ...structuredClone(CU_DEF), ...leerLS('cuentasCfg', {}) }),
   cots: leerLS('cuentasCots', []),
   movs: leerLS('cuentasMovs', []),
   tab: leerLS('cuentasTab', 'cotizar'),
@@ -75,40 +83,38 @@ function cuMes() {
   const fijos = c.fijos.reduce((s, f) => s + (f.p === 'año' ? f.v / 12 : f.v) * f.neg / 100, 0);
   const deudas = c.deudas.reduce((s, d) => s + d.v * d.neg / 100, 0);
   const desgaste = c.maquinas.reduce((s, m) => s + m.v / Math.max(1, m.anos) / 12, 0);
-  const sueldos = (c.diaLM + c.diaW) * c.diasMes;
-  const capacidad = Math.max(1, c.proyMes * c.diasProy);     // días-trabajo que caben en el mes
   const fijTot = fijos + deudas + desgaste;
-  return { fijos, deudas, desgaste, sueldos, fijTot, capacidad, total: fijTot + sueldos,
-    porDiaFij: fijTot / capacidad, porDiaSue: sueldos / capacidad };
+  // con el % de la ganancia que va a fijos y deudas, cuánta ganancia hay que hacer en el mes para cubrirlos
+  const ganNecesaria = div0(fijTot, c.repFij / 100);
+  return { fijos, deudas, desgaste, fijTot, ganNecesaria, porTrabajo: div0(ganNecesaria, c.proyMes) };
 }
 
 // ---------- cotizar ----------
 function cuNuevaCot(tipo = 0) {
   const t = CU.c.tipos[tipo] || CU_TPL.tipos;
-  return { id: Date.now(), nombre: '', cliente: '', fecha: hoyISO(), tipo, lm: t.lm, w: t.w, ayu: t.ayu, inst: t.inst,
-    fuera: false, persFuera: 2, lonas: [{ i: 0, m: 0 }], tubos: [{ i: 0, t: 0 }], crem: 0, torn: CU.c.tornilleria, otros: 0, cobro: 0 };
+  return { id: Date.now(), nombre: '', cliente: '', fecha: hoyISO(), tipo, ayu: t.ayu, inst: t.inst,
+    entrega: 'ciudad', persFuera: 2, lonas: [{ i: 0, m: 0 }], tubos: [{ i: 0, t: 0 }], crem: 0, torn: CU.c.tornilleria, otros: 0, cobro: 0 };
 }
+// cotizaciones guardadas con la versión anterior (casilla «fuera»)
+const cuEntrega = q => q.entrega || (q.fuera ? 'fuera' : 'ciudad');
 
 function cuCalc(q) {
-  const c = CU.c, M = cuMes();
+  const c = CU.c, ent = cuEntrega(q);
   const lona = q.lonas.reduce((s, l) => s + (c.lonas[l.i]?.v || 0) * l.m * (1 + c.retazo / 100), 0);
   const tubo = q.tubos.reduce((s, t) => s + (c.tubos[t.i]?.v || 0) * t.t, 0);
   const material = lona + tubo + q.crem * c.cremallera + q.torn + q.otros;
   const comida = c.almuerzo + c.refrigerio;
   const ayudantes = q.ayu * (c.diaAyu + comida);
-  const instalacion = q.inst * (c.diaAyu + comida) + (q.fuera ? c.transpFuera + q.inst * q.persFuera * 150000 : 0);
-  const variables = ayudantes + instalacion;
-  const dias = Math.max(q.lm, q.w) + q.inst;
-  const fij = M.porDiaFij * dias, sue = M.porDiaSue * dias;
-  const costo = material + variables + fij + sue;
-  const div = 1 - (c.impuestos + c.margen) / 100;
-  const precio = arriba(costo / Math.max(.3, div));
-  const imp = precio * c.impuestos / 100;
-  const gan = precio - costo - imp;
+  const instalacion = ent === 'recoge' ? 0
+    : ent === 'ciudad' ? q.inst * (c.diaAyu + comida) + c.transpCiudad
+    : c.transpFuera + q.inst * q.persFuera * c.diaFuera;
+  const costo = material + ayudantes + instalacion;
+  const precio = arriba(costo * (1 + c.margen / 100));
+  const gan = precio - costo;
   // si cobran otro precio, cuánto ganan de verdad
   const cobro = q.cobro || 0;
-  const ganCobro = cobro ? cobro - costo - cobro * c.impuestos / 100 : null;
-  return { lona, tubo, material, ayudantes, instalacion, variables, dias, fij, sue, costo, imp, gan, precio, cobro, ganCobro };
+  const ganCobro = cobro ? cobro - costo : null;
+  return { lona, tubo, material, ayudantes, instalacion, costo, gan, precio, cobro, ganCobro, ent };
 }
 
 function cuOpts(lista, sel) { return lista.map((x, i) => `<option value="${i}" ${i === +sel ? 'selected' : ''}>${esc(x.n)}</option>`).join(''); }
@@ -117,9 +123,9 @@ function cuNum(k, v, paso = 1) { return `<input class="cu-in cu-corto" inputmode
 
 function cuVistaCotizar() {
   const q = CU.q || (CU.q = cuNuevaCot());
-  const c = CU.c, r = cuCalc(q);
-  const barra = [['Material', r.material, BOLS.mat.c], ['Ayudantes e instalación', r.variables, '#8f99d6'], ['Gastos fijos y deudas', r.fij, BOLS.fij.c],
-    [`Sueldo de ${cuNs()}`, r.sue, BOLS.sue.c], ['Impuestos', r.imp, BOLS.imp.c], ['Ganancia', r.gan, BOLS.cre.c]];
+  const c = CU.c, r = cuCalc(q), M = cuMes(), pg = cuPartirGan(r.gan);
+  const barra = [['Material', r.material, BOLS.mat.c], ['Ayudantes', r.ayudantes, '#8f99d6'], ['Instalación y transporte', r.instalacion, '#b9c0e8'],
+    [`Ganancia (${c.margen} %)`, r.gan, BOLS.cre.c]];
   const sobreMat = r.material ? (r.precio / r.material - 1) * 100 : 0;
   return `
   <div class="cu-caja">
@@ -153,16 +159,19 @@ function cuVistaCotizar() {
   </div>
 
   <div class="cu-caja">
-    <h2>Días de trabajo</h2>
-    <div class="cu-cuatro">
-      <label>${esc(cuNL())}<br><small>lonas</small>${cuNum('q.lm', q.lm, .5)}</label>
-      <label>${esc(cuNE())}<br><small>estructura</small>${cuNum('q.w', q.w, .5)}</label>
-      <label>Ayudante<br><small>días</small>${cuNum('q.ayu', q.ayu, .5)}</label>
-      <label>Instalar<br><small>días</small>${cuNum('q.inst', q.inst, .5)}</label>
-    </div>
-    <label class="cu-check"><input type="checkbox" data-k="q.fuera" ${q.fuera ? 'checked' : ''}> Instalación fuera de la ciudad
-      <small>(+ ${$$p(c.transpFuera)} de transporte y 150.000 por profesional al día)</small></label>
-    ${q.fuera ? `<div class="cu-fila"><span class="cu-lbl">Profesionales que van</span>${cuNum('q.persFuera', q.persFuera)}</div>` : ''}
+    <h2>Ayudantes</h2>
+    <div class="cu-fila"><span class="cu-lbl">Días de ayudante</span><div class="cu-u">${cuNum('q.ayu', q.ayu, .5)}<span>días</span></div></div>
+    <p class="nota">Cada día: ${$$p(c.diaAyu)} + ${$$p(c.almuerzo + c.refrigerio)} de comida.</p>
+  </div>
+
+  <div class="cu-caja">
+    <h2>Entrega</h2>
+    <div class="cu-chips">${ENTREGA.map(([k, t]) => `<button class="cu-chip ${k === r.ent ? 'on' : ''}" data-entrega="${k}">${t}</button>`).join('')}</div>
+    ${r.ent === 'recoge' ? '<p class="nota">Sin instalación ni transporte.</p>' : `
+    <div class="cu-fila"><span class="cu-lbl">Días de instalación</span><div class="cu-u">${cuNum('q.inst', q.inst, .5)}<span>días</span></div></div>`}
+    ${r.ent === 'ciudad' ? `<p class="nota">Un ayudante por día de instalación + ${$$p(c.transpCiudad)} de gasolina.</p>` : ''}
+    ${r.ent === 'fuera' ? `<div class="cu-fila"><span class="cu-lbl">Profesionales que van</span>${cuNum('q.persFuera', q.persFuera)}</div>
+      <p class="nota">${$$p(c.transpFuera)} de transporte + ${$$p(c.diaFuera)} por profesional al día.</p>` : ''}
   </div>
 
   <div class="cu-precio">
@@ -176,15 +185,16 @@ function cuVistaCotizar() {
     <div class="cu-barra">${barra.filter(b => b[1] > 0).map(b => `<i style="flex:${b[1]};background:${b[2]}"></i>`).join('')}</div>
     <dl class="cu-lista">${barra.map(b => `<div><dt><i style="background:${b[2]}"></i>${b[0]}</dt><dd>${$$p(b[1])}</dd></div>`).join('')}
       <div class="cu-tot"><dt>Precio</dt><dd>${$$p(r.precio)}</dd></div></dl>
-    <p class="nota">Este trabajo ocupa ${r.dias} días del taller. Cada día del taller cuesta ${$$p(cuMes().porDiaFij + cuMes().porDiaSue)} en gastos fijos, deudas y sueldos.</p>
+    ${r.gan > 0 ? `<p class="nota">De la ganancia: ${$$p(pg.fij)} para gastos fijos y deudas · ${$$p(pg.col)} colchón · ${$$p(pg.cre)} carpas nuevas · ${$$p(pg.lib)} libre.</p>` : ''}
+    ${M.porTrabajo ? `<p class="nota">Para cubrir el mes, cada trabajo debería dejar unos ${$$p(M.porTrabajo)} de ganancia (con ${c.proyMes} trabajos al mes).</p>` : ''}
   </div>
 
   <div class="cu-caja">
     <h2>¿Y si cobro otro precio?</h2>
     <div class="cu-fila"><span class="cu-lbl">Precio que pensaba cobrar</span>${cuDinero('q.cobro', q.cobro)}</div>
     ${r.ganCobro === null ? '' : r.ganCobro >= 0
-      ? `<p class="cu-ok">Ganan <b>${$$p(r.ganCobro)}</b> de verdad (${Math.round(r.ganCobro / r.cobro * 100)} %), ya pagado todo.</p>`
-      : `<p class="cu-mal">Así <b>pierden ${$$p(-r.ganCobro)}</b>. Lo pagan con el sueldo de ustedes o con los gastos fijos.</p>`}
+      ? `<p class="cu-ok">Ganan <b>${$$p(r.ganCobro)}</b> (${Math.round(r.ganCobro / r.cobro * 100)} % del precio), ya pagado el material, los ayudantes y la instalación.</p>`
+      : `<p class="cu-mal">Así <b>pierden ${$$p(-r.ganCobro)}</b>: no alcanza ni para el material, los ayudantes y la instalación.</p>`}
   </div>
 
   <div class="acciones dos">
@@ -202,35 +212,13 @@ function cuVistaCotizar() {
 const cuPagado = id => CU.movs.filter(m => m.cot === id).reduce((s, m) => s + m.v, 0);
 
 function cuRepartirPago(cot, valor, materialSin) {
-  const c = CU.c, M = cuMes();
-  let base;   // lo que el trabajo debe cubrir de cada cosa
-  if (cot) {
-    const r = cuCalc(cot), precio = cot.cobro || r.precio;
-    base = { mat: r.material + r.variables, fij: r.fij, sue: r.sue, imp: precio * c.impuestos / 100 };
-    base.gan = Math.max(0, precio - base.mat - base.fij - base.sue - base.imp);
-  } else {
-    // trabajo sin cotización: el material lo dicen ellos, lo demás en la proporción del mes
-    const precio = valor.total;
-    const resto = Math.max(0, precio - materialSin - precio * c.impuestos / 100);
-    const gan = resto * div0(c.margen, 100 - c.impuestos);
-    const cubrir = resto - gan;
-    base = { mat: materialSin, fij: cubrir * div0(M.fijTot, M.total), sue: cubrir * div0(M.sueldos, M.total), imp: precio * c.impuestos / 100, gan };
-  }
-  const ya = { mat: 0, fij: 0, sue: 0, imp: 0, gan: 0 };
-  if (cot) CU.movs.filter(m => m.cot === cot.id).forEach(m => { for (const k in ya) ya[k] += m.rep[k + '_b'] || 0; });
-  let v = cot ? valor : valor.pago;
-  const rep = {};
-  // 1) material y gastos del trabajo primero
-  const faltaMat = Math.max(0, base.mat - ya.mat);
-  rep.mat_b = Math.min(v, faltaMat); v -= rep.mat_b;
-  // 2) lo demás en proporción a lo que falta de cada cosa
-  const faltan = ['fij', 'sue', 'imp', 'gan'].map(k => [k, Math.max(0, base[k] - ya[k])]);
-  const tot = faltan.reduce((s, [, x]) => s + x, 0);
-  faltan.forEach(([k, x]) => { rep[k + '_b'] = tot ? v * x / tot : (k === 'gan' ? v : 0); });
-  const g = rep.gan_b;
-  const out = { mat: rep.mat_b, fij: rep.fij_b, sue: rep.sue_b, imp: rep.imp_b,
-    col: g * c.repCol / 100, cre: g * c.repCre / 100, lib: g * (100 - c.repCol - c.repCre) / 100 };
-  return { ...out, ...rep };
+  // 1) primero se cubre el costo del trabajo (material, ayudantes, instalación), contando los pagos anteriores
+  // 2) lo que pasa del costo es ganancia y se parte en los 4 bolsillos
+  const costo = cot ? cuCalc(cot).costo : materialSin;
+  const ya = cot ? CU.movs.filter(m => m.cot === cot.id).reduce((s, m) => s + (m.rep.mat_b ?? m.rep.mat ?? 0), 0) : 0;
+  const v = cot ? valor : valor.pago;
+  const mat = Math.min(v, Math.max(0, costo - ya));
+  return { mat, mat_b: mat, ...cuPartirGan(v - mat) };
 }
 
 function cuVistaPago() {
@@ -245,7 +233,7 @@ function cuVistaPago() {
       ${CU.cots.slice().reverse().map(x => `<option value="${x.id}" ${x.id === +s.cot ? 'selected' : ''}>${esc(x.nombre || CU.c.tipos[x.tipo]?.n)} · ${esc(x.cliente)}</option>`).join('')}</select>
     ${cot ? `<p class="nota">Vale ${$$p(cot.cobro || cuCalc(cot).precio)} · ya pagaron ${$$p(cuPagado(cot.id))}</p>` : `
       <div class="cu-fila"><span class="cu-lbl">Valor total del trabajo</span>${cuDinero('pago.total', s.total)}</div>
-      <div class="cu-fila"><span class="cu-lbl">Lo que cuesta el material</span>${cuDinero('pago.mat', s.mat)}</div>`}
+      <div class="cu-fila"><span class="cu-lbl">Lo que cuesta el trabajo (material, ayudantes, instalación)</span>${cuDinero('pago.mat', s.mat)}</div>`}
     <label class="cu-et">¿Cuánto llegó?</label>
     ${cuDinero('pago.v', s.v, 'style="font-size:1.6rem"')}
   </div>
@@ -264,17 +252,13 @@ function cuRepartoHTML(rep, total) {
 function cuCalcAlq(a) {
   const c = CU.c, t = c.alquiler[a.i]; if (!t) return null;
   const precio = t.precio + Math.max(0, a.dias - 1) * t.extra + (a.fuera ? c.transpFuera : 0);
-  const hacerla = t.costo + t.dias * (c.diaLM + c.diaW);
+  const hacerla = t.costo;
   const repo = hacerla / Math.max(1, c.vida);
   const montaje = t.pers * t.horas * 2 * (c.diaAyu / 9);   // montar y desmontar
   const oper = t.lavado + montaje + (a.fuera ? c.transpFuera : c.transpCiudad);
-  const imp = precio * c.impuestos / 100;
-  const gan = precio * c.margen / 100;
-  const resto = Math.max(0, precio - oper - repo - imp - gan);
-  const M = cuMes();
-  return { precio, hacerla, repo, montaje, oper, imp, gan, rep: {
-    mat: oper, cre: repo + gan * c.repCre / 100, imp, fij: resto * div0(M.fijTot, M.total), sue: resto * div0(M.sueldos, M.total),
-    col: gan * c.repCol / 100, lib: gan * (100 - c.repCol - c.repCre) / 100 } };
+  const gan = Math.max(0, precio - oper - repo);
+  const pg = cuPartirGan(gan);
+  return { precio, hacerla, repo, montaje, oper, gan, rep: { mat: oper, ...pg, cre: repo + pg.cre } };
 }
 
 function cuVistaAlquiler() {
@@ -299,12 +283,12 @@ function cuVistaAlquiler() {
     <div><dt>Montar y desmontar</dt><dd>${$$p(r.montaje)}</dd></div>
     <div><dt>Transporte</dt><dd>${$$p(a.fuera ? c.transpFuera : c.transpCiudad)}</dd></div>
     <div><dt>Desgaste de la carpa (1 de ${c.vida} alquileres)</dt><dd>${$$p(r.repo)}</dd></div></dl>
-    <p class="nota">Hacer una ${esc(c.alquiler[a.i].n)} nueva cuesta ${$$p(r.hacerla)} con el trabajo de ustedes.</p></div>
+    <p class="nota">El material de una ${esc(c.alquiler[a.i].n)} nueva cuesta ${$$p(r.hacerla)}.</p></div>
   ${cuRepartoHTML(r.rep, r.precio)}
   <div class="acciones"><button class="cta verde" data-acc="guardarAlq">Guardar el alquiler</button></div>` : ''}
   <div class="cu-caja"><h2>Fondo para carpas nuevas</h2>
     <div class="cu-meta"><i style="width:${pct(fondo, c.metaCarpas)}%"></i></div>
-    <p class="nota">${$$p(fondo)} de ${$$p(c.metaCarpas)} (hangar + 6×6 + dos 4×4)</p></div>`;
+    <p class="nota">${$$p(fondo)} de ${$$p(c.metaCarpas)}</p></div>`;
 }
 
 // ---------- mes ----------
@@ -315,19 +299,19 @@ function cuVistaMes() {
   const tot = {}; Object.keys(BOLS).forEach(k => tot[k] = movs.reduce((s, m) => s + (m.rep[k] || 0), 0));
   const entro = movs.reduce((s, m) => s + m.v, 0);
   const hist = {}; Object.keys(BOLS).forEach(k => hist[k] = CU.movs.reduce((s, m) => s + (m.rep[k] || 0), 0));
-  const metaCol = M.total * c.colchonMeses;
+  const metaCol = M.fijTot * c.colchonMeses;
   const meses = [...new Set([mesDe(hoyISO()), ...CU.movs.map(m => mesDe(m.f))])].sort().reverse();
   const cubre = tot.fij >= M.fijTot - 1;
+  const ganMes = tot.fij + tot.col + tot.cre + tot.lib;
   return `
   <div class="cu-caja">
     <select class="cu-in" data-k="mesSel">${meses.map(m => `<option ${m === mes ? 'selected' : ''} value="${m}">${new Date(m + '-15').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}</option>`).join('')}</select>
   </div>
   <div class="cu-precio"><span class="etq">Entró este mes</span><b>${$$p(entro)}</b>
-    <p>El negocio necesita <b>${$$p(M.total)}</b> al mes solo para cubrir gastos fijos, deudas y el sueldo de ustedes</p></div>
+    <p>Ganancia del mes: <b>${$$p(ganMes)}</b>. Para pagar los gastos fijos y deudas (${$$p(M.fijTot)}) con el ${c.repFij} % de la ganancia, hay que ganar <b>${$$p(M.ganNecesaria)}</b> en el mes</p></div>
   <div class="cu-caja"><h2>Cómo va el mes</h2>
     <div class="cu-avance"><span>Gastos fijos y deudas</span><div class="cu-meta"><i style="width:${pct(tot.fij, M.fijTot)}%;background:${BOLS.fij.c}"></i></div><small>${$$p(tot.fij)} de ${$$p(M.fijTot)}</small></div>
-    <div class="cu-avance"><span>Sueldo de ${esc(cuNs())}</span><div class="cu-meta"><i style="width:${pct(tot.sue, M.sueldos)}%;background:${BOLS.sue.c}"></i></div><small>${$$p(tot.sue)} de ${$$p(M.sueldos)}</small></div>
-    <p class="${cubre ? 'cu-ok' : 'nota'}">${cubre ? '✓ Este mes ya se cubrieron los gastos fijos.' : 'Mientras la barra de gastos fijos no se llene, el mes va en pérdida.'}</p>
+    <p class="${cubre ? 'cu-ok' : 'nota'}">${cubre ? '✓ Este mes ya se juntó lo de los gastos fijos y deudas.' : `Faltan ${$$p(Math.max(0, M.fijTot - tot.fij))} para los gastos fijos y deudas del mes.`}</p>
   </div>
   <div class="cu-caja"><h2>En cada bolsillo este mes</h2><dl class="cu-lista">
     ${Object.entries(BOLS).map(([k, b]) => `<div><dt><i style="background:${b.c}"></i>${b.t}</dt><dd>${$$p(tot[k])}</dd></div>`).join('')}</dl></div>
@@ -343,9 +327,8 @@ function cuVistaMes() {
     <div><dt>Gastos fijos (parte del negocio)</dt><dd>${$$p(M.fijos)}</dd></div>
     <div><dt>Deudas (parte del negocio)</dt><dd>${$$p(M.deudas)}</dd></div>
     <div><dt>Desgaste de las máquinas</dt><dd>${$$p(M.desgaste)}</dd></div>
-    <div><dt>Sueldo de ${esc(cuNs())} (${c.diasMes} días)</dt><dd>${$$p(M.sueldos)}</dd></div>
-    <div class="cu-tot"><dt>Total</dt><dd>${$$p(M.total)}</dd></div></dl>
-    <p class="nota">Con ${c.proyMes} trabajos al mes de ~${c.diasProy} días, cada día de trabajo debe dejar ${$$p(M.porDiaFij + M.porDiaSue)} para esto.</p></div>
+    <div class="cu-tot"><dt>Total</dt><dd>${$$p(M.fijTot)}</dd></div></dl>
+    <p class="nota">No se le cobra al cliente: sale del ${c.repFij} % de las ganancias.${M.porTrabajo ? ` Con ${c.proyMes} trabajos al mes, cada uno debería dejar unos ${$$p(M.porTrabajo)} de ganancia.` : ''}</p></div>
   <div class="acciones dos"><button class="sec" data-acc="copia">Copia de seguridad</button><button class="sec" data-acc="restaurarCopia">Cargar copia</button></div>`;
 }
 
@@ -367,14 +350,12 @@ function cuSimple(k, et, tipo, nota = '') {
 const cuLista = (l, campos, mas) => CU.c[l].map((_, i) => cuFilaAj(l, i, campos)).join('') + `<button class="cu-mas" data-agregaraj="${l}">+ ${mas}</button>`;
 
 const CU_SECC = [
-  { t: 'Ustedes y los ayudantes', d: 'Cuánto vale un día de trabajo de cada uno. Si a ustedes no se les paga por día, pongan lo que le pagarían a otra persona por hacer lo mismo.',
-    h: () => `${cuSimple('nomL', 'Quien hace las lonas', 't')}${cuSimple('nomE', 'Quien hace la estructura', 't')}
-      ${cuSimple('diaLM', `Un día de ${esc(CU.c.nomL || 'quien hace las lonas')}`, '$')}${cuSimple('diaW', `Un día de ${esc(CU.c.nomE || 'quien hace la estructura')}`, '$')}
-      ${cuSimple('diaAyu', 'Un día de un ayudante', '$')}${cuSimple('almuerzo', 'Almuerzo por persona', '$')}
-      ${cuSimple('refrigerio', 'Refrigerios por persona al día', '$')}${cuSimple('diasMes', 'Días de trabajo al mes', 'n', 'De lunes a sábado son 26')}` },
-  { t: 'Gastos fijos del mes', d: 'Lo que se paga aunque no haya trabajo. «% negocio» es la parte que le toca al negocio: si el local es la misma casa, el resto es de la casa. Si algo no lo pagan, déjenlo en 0.',
+  { t: 'Los ayudantes', d: 'Lo que se le paga a un ayudante por día y lo que se gasta en su comida. Esto sí va en el precio de cada trabajo.',
+    h: () => `${cuSimple('diaAyu', 'Un día de un ayudante', '$')}${cuSimple('almuerzo', 'Almuerzo por persona', '$', 'Si el almuerzo sale del mercado de la casa, pongan 0')}
+      ${cuSimple('refrigerio', 'Refrigerios por persona al día', '$')}` },
+  { t: 'Gastos fijos del mes', d: 'Lo que se paga aunque no haya trabajo. No se le cobra al cliente: sale de un % de las ganancias. «% negocio» es la parte que le toca al negocio. Si algo no lo pagan, déjenlo en 0.',
     h: () => cuLista('fijos', [['v', 'Valor', '$'], ['p', 'Cada', 'p'], ['neg', '% negocio', 'n']], 'Otro gasto') },
-  { t: 'Deudas', d: 'Préstamos, tarjetas y cuotas: lo que se paga cada mes.',
+  { t: 'Deudas', d: 'Préstamos, tarjetas y cuotas: lo que se paga cada mes. Tampoco se le cobra al cliente: sale de las ganancias.',
     h: () => cuLista('deudas', [['v', 'Cuota al mes', '$'], ['neg', '% negocio', 'n']], 'Agregar deuda') },
   { t: 'Lonas y plástico', d: 'Cada tipo que compran, con el precio por metro.',
     h: () => `${cuLista('lonas', [['v', 'Precio por metro', '$'], ['ancho', 'Ancho del rollo (cm)', 'n']], 'Agregar lona')}
@@ -387,18 +368,22 @@ const CU_SECC = [
       <button class="sec" data-acc="inflar">Subir ${CU.infla || 0} % todos los materiales</button>` },
   { t: 'Máquinas', d: 'Para guardar cada mes la plata de reponerlas cuando se gasten.',
     h: () => cuLista('maquinas', [['v', 'Cuánto costó', '$'], ['anos', 'Años que dura', 'n']], 'Agregar máquina') },
-  { t: 'Tipos de carpa', d: 'Cuántos días toma cada tipo. Al cotizar se ponen solos y se pueden cambiar.',
-    h: () => cuLista('tipos', [['lm', esc(cuNL()), 'n'], ['w', esc(cuNE()), 'n'], ['ayu', 'Ayudante', 'n'], ['inst', 'Instalar', 'n']], 'Otro tipo') },
-  { t: 'Cuánto trabajo cabe en el mes', d: 'Con esto se reparten los gastos fijos entre los trabajos.',
-    h: () => { const M = cuMes(); return `${cuSimple('proyMes', 'Trabajos en un mes normal', 'n')}${cuSimple('diasProy', 'Días que dura un trabajo normal', 'n')}
-      ${M.total ? `<p class="nota">Cada día de trabajo debe dejar ${$$p(M.porDiaFij + M.porDiaSue)} para gastos fijos, deudas y sueldos.</p>` : ''}`; } },
-  { t: 'Carpas de alquiler', d: 'Cada carpa que alquilan: lo que costó hacerla, el precio del alquiler, el lavado y el montaje.',
-    h: () => `${cuLista('alquiler', [['precio', 'Alquiler', '$'], ['extra', 'Día extra', '$'], ['costo', 'Material para hacerla', '$'], ['dias', 'Días de hacerla', 'n'], ['lavado', 'Lavado', '$'], ['pers', 'Personas para montar', 'n'], ['horas', 'Horas', 'n'], ['cant', 'Cuántas tienen', 'n']], 'Agregar carpa')}
-      ${cuSimple('vida', 'Alquileres que aguanta una carpa', 'n')}${cuSimple('transpCiudad', 'Gasolina de un alquiler en la ciudad', '$')}${cuSimple('transpFuera', 'Transporte fuera de la ciudad', '$')}` },
-  { t: 'Ganancia y ahorro', d: 'Ya vienen con valores sugeridos; los impuestos confírmenlos con el contador.',
-    h: () => `${cuSimple('margen', 'Ganancia (% del precio)', 'n')}${cuSimple('impuestos', 'Impuestos y retención (% del precio)', 'n')}
-      ${cuSimple('repCol', 'De la ganancia, % al colchón', 'n')}${cuSimple('repCre', 'De la ganancia, % a carpas nuevas', 'n', `Ganancia libre: ${100 - CU.c.repCol - CU.c.repCre} %`)}
-      ${cuSimple('colchonMeses', 'Meses de colchón', 'n')}${cuSimple('metaCarpas', 'Meta para carpas nuevas y máquinas', '$')}` },
+  { t: 'Tipos de carpa', d: 'Cuántos días de ayudante y de instalación lleva cada tipo. Al cotizar se ponen solos y se pueden cambiar.',
+    h: () => cuLista('tipos', [['ayu', 'Días de ayudante', 'n'], ['inst', 'Días de instalar', 'n']], 'Otro tipo') },
+  { t: 'Transporte e instalación', d: 'Lo que cuesta llevar e instalar. Si el cliente recoge, no se cobra nada de esto.',
+    h: () => `${cuSimple('transpCiudad', 'Gasolina de una entrega en Bogotá', '$')}${cuSimple('transpFuera', 'Transporte fuera de Bogotá', '$')}
+      ${cuSimple('diaFuera', 'Un profesional fuera de Bogotá, por día', '$', 'Lo que cobra cada uno, con los viáticos')}` },
+  { t: 'Carpas de alquiler', d: 'Cada carpa que alquilan: el precio del alquiler, el material para hacerla, el lavado y el montaje.',
+    h: () => `${cuLista('alquiler', [['precio', 'Alquiler', '$'], ['extra', 'Día extra', '$'], ['costo', 'Material para hacerla', '$'], ['lavado', 'Lavado', '$'], ['pers', 'Personas para montar', 'n'], ['horas', 'Horas', 'n'], ['cant', 'Cuántas tienen', 'n']], 'Agregar carpa')}
+      ${cuSimple('vida', 'Alquileres que aguanta una carpa', 'n')}` },
+  { t: 'Ganancia y ahorro', d: 'Ya vienen con valores sugeridos. El precio no lleva impuestos: son exentos del IVA.',
+    h: () => { const M = cuMes(), malo = CU.c.repFij + CU.c.repCol + CU.c.repCre > 100; return `${cuSimple('margen', 'Ganancia (% que se le suma al costo)', 'n', 'Hoy cobran más o menos 30 %')}
+      ${cuSimple('repFij', 'De la ganancia, % a gastos fijos y deudas', 'n')}
+      ${cuSimple('repCol', 'De la ganancia, % al colchón', 'n')}${cuSimple('repCre', 'De la ganancia, % a carpas nuevas', 'n', `Ganancia libre: ${cuLibre()} %`)}
+      ${malo ? '<p class="cu-mal">Los tres porcentajes suman más de 100.</p>' : ''}
+      ${cuSimple('proyMes', 'Trabajos en un mes normal', 'n')}
+      ${M.porTrabajo ? `<p class="nota">Para pagar ${$$p(M.fijTot)} de gastos fijos y deudas, cada trabajo debería dejar unos ${$$p(M.porTrabajo)} de ganancia.</p>` : ''}
+      ${cuSimple('colchonMeses', 'Meses de colchón', 'n')}${cuSimple('metaCarpas', 'Meta para carpas nuevas y máquinas', '$')}`; } },
 ];
 
 function cuVistaAjustes() {
@@ -480,7 +465,8 @@ function cuMov(t, d, v, rep, extra = {}) {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (d.cutab) { CU.tab = d.cutab; guardarLS('cuentasTab', CU.tab); pintarCuentas(); window.scrollTo(0, 0); return; }
-    if (d.tipo) { const t = CU.c.tipos[+d.tipo]; Object.assign(CU.q, { tipo: +d.tipo, lm: t.lm, w: t.w, ayu: t.ayu, inst: t.inst }); }
+    if (d.tipo) { const t = CU.c.tipos[+d.tipo]; Object.assign(CU.q, { tipo: +d.tipo, ayu: t.ayu, inst: t.inst }); }
+    else if (d.entrega) { CU.q.entrega = d.entrega; delete CU.q.fuera; }
     else if (d.alq) CU.alq.i = +d.alq;
     else if (d.agregar) CU.q[d.agregar].push(d.agregar === 'lonas' ? { i: 0, m: 0 } : { i: 0, t: 0 });
     else if (d.quitar) { const [l, i] = d.quitar.split('.'); CU.q[l].splice(+i, 1); }
