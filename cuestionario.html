@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuestionario de cuentas · Cubricol</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root { --azul:#0b3d6b; --amarillo:#fff8d6; --gris:#667; --ok:#1d8a4e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:#eef2f6; color:#1b2330; font-size:17px; }
+  header { background:var(--azul); color:#fff; padding:18px 16px 14px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:2px 0 10px; font-size:14px; opacity:.85; }
+  .barra { height:8px; background:rgba(255,255,255,.25); border-radius:4px; overflow:hidden; }
+  .barra i { display:block; height:100%; width:0; background:#7fd3a0; transition:width .3s; }
+  .cuenta { font-size:13px; margin-top:6px; opacity:.9; }
+  main { max-width:720px; margin:0 auto; padding:14px 12px 140px; }
+  .caja { background:#fff; border-radius:12px; padding:14px 16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .reglas li { margin:4px 0; }
+  h2 { color:var(--azul); font-size:18px; margin:22px 4px 10px; }
+  .preg { background:#fff; border-radius:12px; padding:12px 14px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,.08); border-left:5px solid #d5dbe3; }
+  .preg.lista { border-left-color:#d5dbe3; }
+  .preg.hecha { border-left-color:var(--ok); }
+  .preg.estrella { border-left-color:#e0a100; }
+  .preg label { display:block; font-weight:600; margin-bottom:3px; }
+  .num { color:var(--azul); font-weight:800; margin-right:4px; }
+  .pista { font-size:13px; color:var(--gris); margin-bottom:7px; }
+  input, textarea { width:100%; font:inherit; font-size:17px; padding:11px 12px; border:1.5px solid #cfd6df; border-radius:9px; background:var(--amarillo); }
+  textarea { min-height:70px; resize:vertical; }
+  input:focus, textarea:focus { outline:none; border-color:var(--azul); background:#fff; }
+  .fila { border:1px dashed #cfd6df; border-radius:10px; padding:10px; margin-top:8px; position:relative; }
+  .fila .tit { font-size:13px; font-weight:700; color:var(--gris); margin-bottom:6px; }
+  .fila .campo { margin-bottom:7px; }
+  .fila .campo span { display:block; font-size:13px; color:var(--gris); margin-bottom:2px; }
+  .quitar { position:absolute; top:6px; right:8px; border:0; background:none; color:#b33; font-size:14px; }
+  .mas { margin-top:8px; border:1.5px dashed var(--azul); background:#fff; color:var(--azul); border-radius:9px; padding:9px 12px; font:inherit; font-size:15px; width:100%; }
+  .quien { display:grid; gap:8px; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:#fff; box-shadow:0 -2px 10px rgba(0,0,0,.12); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px; z-index:5; }
+  footer button { flex:1; font:inherit; font-weight:700; font-size:16px; border:0; border-radius:10px; padding:14px 8px; }
+  #wpp { background:#25d366; color:#fff; flex:2; }
+  #copiar { background:#e4e9ef; color:#1b2330; }
+  .aviso { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#1b2330; color:#fff; padding:10px 16px; border-radius:20px; font-size:15px; opacity:0; transition:opacity .3s; pointer-events:none; z-index:9; }
+  .aviso.ver { opacity:1; }
+  .guardado { font-size:13px; color:var(--ok); text-align:center; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Carpas Cubricol · Cuentas del negocio</h1>
+  <p>Cuestionario para armar el sistema de precios y ganancias</p>
+  <div class="barra"><i id="barra"></i></div>
+  <div class="cuenta" id="cuenta">0 de 68 respondidas</div>
+</header>
+
+<main>
+  <div class="caja">
+    <b>Cómo llenarlo</b>
+    <ul class="reglas">
+      <li>✅ Escriban en las casillas <b>amarillas</b>. Todo se guarda solo en este celular: pueden salir y seguir después.</li>
+      <li>✅ Valores en pesos y <b>sin redondear</b>. Si no saben el valor exacto, pongan el del último recibo o factura.</li>
+      <li>✅ Si algo no aplica, escriban <b>0</b> o <b>NO</b>.</li>
+      <li>❌ No vale «depende», «más o menos» ni «varía». Si cambia, escriban el <b>mínimo y el máximo</b>.</li>
+      <li>📲 Al terminar, toquen <b>Enviar por WhatsApp</b> y escojan el chat.</li>
+    </ul>
+    <div class="quien">
+      <input id="quien" placeholder="¿Quién lo llena? (nombre)">
+    </div>
+    <div class="guardado" id="guardado"></div>
+  </div>
+  <div id="form"></div>
+</main>
+
+<footer>
+  <button id="copiar">Copiar</button>
+  <button id="wpp">Enviar por WhatsApp</button>
+</footer>
+<div class="aviso" id="aviso"></div>
+
+<script>
+// p = pregunta simple [num, texto, pista, tipo]  tipo: '' texto corto, 'l' texto largo
+// L = lista {num, texto, pista, cols:[...], filas}
+const SECCIONES = [
+ ['A. El negocio', [
+  [1,'¿Cuántos dueños o socios hay y qué % tiene cada uno?','Ej: 2 socios, 50 % y 50 %'],
+  [2,'¿Quién maneja la plata (cobra y paga)?',''],
+  [3,'¿La plata del negocio y la personal están en cuentas distintas?','Sí / No'],
+  [4,'¿Tienen RUT? ¿Son responsables de IVA?','Sí / No / No sé'],
+  [5,'¿Hacen factura electrónica?','Sí / No'],
+  [6,'¿Tienen contador? ¿Cuánto le pagan al mes?',''],
+  [7,'¿Cómo llevan las cuentas hoy?','Cuaderno / Excel / app / nada'],
+  [8,'¿Qué celular usan?','Android / iPhone'],
+ ]],
+ ['B. Gastos fijos (se pagan cada mes aunque no haya trabajo)', [
+  [9,'Arriendo del taller o bodega','$ al mes'],
+  [10,'Luz (último recibo)','$'],
+  [11,'Agua (último recibo)','$ y si llega mensual o bimestral'],
+  [12,'Gas (último recibo)','$'],
+  [13,'Internet','$ al mes'],
+  [14,'Planes de celular del negocio','Cuántos y el valor de cada uno'],
+  [15,'Software, apps o páginas que pagan','Cuál y cuánto'],
+  [16,'Préstamos, créditos o leasing','A quién, cuánto al mes, cuántas cuotas faltan','l'],
+  [17,'Tarjetas de crédito del negocio','Deuda total y cuota del mes'],
+  [18,'Vehículo: cuota + seguro + SOAT + tecnomecánica','Valor de cada uno al AÑO','l'],
+  [19,'Gasolina','$ al mes'],
+  [20,'Cámara de comercio, impuestos o predial','$ al AÑO'],
+  [21,'Otros pagos fijos','Vigilancia, aseo, publicidad, Facebook Ads…','l'],
+ ]],
+ ['C. Personas y sueldos', [
+  {num:22,texto:'Trabajadores FIJOS',pista:'Uno por trabajador',cols:['Oficio','Sueldo $','Se le paga por (mes / quincena / semana / día)'],filas:2},
+  [23,'¿A quién le pagan salud, pensión y ARL?','Todos / algunos / ninguno + valor mensual'],
+  [24,'¿Pagan prima, cesantías y vacaciones?','Sí / No'],
+  [25,'Trabajadores POR DÍA u ocasionales','Cuánto cobra cada uno por día y cuántos días al mes trabajan','l'],
+  [26,'¿Cuánto saca CADA DUEÑO al mes para su casa?','Aunque no lo llamen sueldo'],
+  [27,'¿Cuántos días se trabaja al mes y cuántas horas por día?',''],
+ ]],
+ ['D. Alimentación', [
+  [28,'¿Cuántas personas comen por cuenta del negocio en un día normal de taller?',''],
+  [29,'¿Cuánto cuesta el almuerzo de cada persona?','$'],
+  [30,'¿Dan desayuno, refrigerio o tinto? ¿Cuánto por persona al día?','$'],
+  [31,'Instalación FUERA de la ciudad: gasto por persona al día','Comida + dormida, $'],
+ ]],
+ ['E. Materiales (precio de la última compra)', [
+  [32,'Lona','Tipo – ancho del rollo – precio por METRO – proveedor','l'],
+  [33,'Plástico o cristal','Ancho – precio por metro'],
+  [34,'Tubo','Diámetro – calibre – precio de la tira de 6 m'],
+  [35,'Varilla','Precio por metro o por tira'],
+  [36,'Cremallera','Precio por metro'],
+  [37,'Hilo, tornillos, remaches, ojaletes, cuerdas y tensores','Total gastado al MES, $'],
+  [38,'Soldadura, discos y pintura','Total gastado al MES, $'],
+  [39,'Flete o domicilio al traer el material','$ por viaje'],
+  [40,'¿Qué % de la lona se pierde en retazos?','Ej: 10 %'],
+ ]],
+ ['F. Máquinas y herramientas', [
+  {num:41,texto:'Cada máquina (selladora, máquina de coser, soldador, pulidora, taladro…)',pista:'Una por máquina',cols:['Máquina','Cuánto costó $','Año de compra','Cuántos años dura'],filas:3},
+  [42,'¿Cuánto gastan al AÑO en arreglos de máquinas?','$'],
+ ]],
+ ['G. Proyectos (venta de carpas)', [
+  [43,'¿Cuántos proyectos hacen al mes?','Mes flojo / mes normal / mes bueno'],
+  {num:44,texto:'Tiempo y personas por TIPO de carpa',pista:'Cochera, glamping, 3×3, 6×4, toldo…',cols:['Tipo de carpa','Días de taller','Personas','Días de instalación'],filas:3},
+  [45,'¿Cómo calculan HOY el precio?','Explíquenlo en 2 renglones','l'],
+  {num:46,estrella:1,texto:'⭐ LO MÁS IMPORTANTE: los ÚLTIMOS 3 PROYECTOS',pista:'Uno por proyecto',cols:['Qué fue','En cuánto lo vendieron $','Gasto en material $','Días que tomó'],filas:3},
+  [47,'¿Qué % de anticipo piden?','%'],
+  [48,'¿Cómo les pagan?','Efectivo / transferencia / datáfono / Nequi. Si es datáfono, ¿qué % cobra?'],
+  [49,'¿Algunos clientes les hacen retención en la fuente?','Sí / No / No sé'],
+  [50,'¿Cuánta plata les deben hoy los clientes en total?','$'],
+  [51,'Trabajos repetidos o arreglados gratis por garantía en el último año','Cuánto costaron, $'],
+  [52,'¿Cuánto cobra la competencia por la carpa que ustedes más venden?','$'],
+ ]],
+ ['H. Alquiler de carpas', [
+  {num:53,texto:'Cada carpa que alquilan',pista:'Una por tipo de carpa',cols:['Medida','Cuántas tienen','Cuánto costó hacerla $','Hace cuántos años la tienen'],filas:2},
+  [54,'Precio del alquiler de cada una','Por día o por evento','l'],
+  [55,'¿Cuántas veces al mes se alquila cada una?','Mes flojo / mes bueno'],
+  [56,'Montaje y desmontaje','Cuántas personas, cuántas horas y cuánto se les paga'],
+  [57,'Transporte','$ en la ciudad / $ fuera de la ciudad'],
+  [58,'¿Las lavan después de cada alquiler? ¿Cuánto cuesta?','$'],
+  [59,'Daños más comunes y cuánto cuesta arreglar cada uno','Rotos, tubos doblados, piezas perdidas…','l'],
+  [60,'¿Cuántos alquileres aguanta una carpa antes de tener que hacer una nueva?',''],
+  [61,'¿Piden depósito o garantía? ¿De cuánto?','$'],
+  [62,'¿El arreglo de daños va incluido en el alquiler o se cobra aparte?',''],
+ ]],
+ ['I. Gastos que salen de improviso', [
+  [63,'Gastos que salieron sin planear en los últimos 12 meses','Qué fue y cuánto (máquina dañada, multa, herramienta…)','l'],
+  [64,'¿Hay meses en que venden mucho menos? ¿Cuáles?',''],
+ ]],
+ ['J. Metas', [
+  [65,'¿Cuánto les gustaría ganar LIMPIO al mes?','Lo que queda después de pagar todo, $'],
+  [66,'¿Cuánto tienen hoy ahorrado para el negocio?','$'],
+  [67,'¿Qué quieren comprar o hacer el próximo año y cuánto cuesta?','Máquina, vehículo, carpas de alquiler, local…','l'],
+  [68,'¿Cuántos meses de gastos quieren tener guardados de colchón?','1 / 3 / 6'],
+ ]],
+];
+
+const CLAVE = 'cubricol-cuestionario-v1';
+let datos = JSON.parse(localStorage.getItem(CLAVE) || '{}');
+const $ = s => document.querySelector(s);
+const form = $('#form');
+
+function guardar() {
+  localStorage.setItem(CLAVE, JSON.stringify(datos));
+  $('#guardado').textContent = '✓ Guardado en este celular';
+  progreso();
+}
+
+function lleno(item) {
+  if (Array.isArray(item)) return (datos[item[0]] || '').trim() !== '';
+  return (datos[item.num] || []).some(f => f.some(v => (v || '').trim() !== ''));
+}
+
+function progreso() {
+  let total = 0, hechas = 0;
+  SECCIONES.forEach(([, items]) => items.forEach(it => {
+    total++; const ok = lleno(it); if (ok) hechas++;
+    const n = Array.isArray(it) ? it[0] : it.num;
+    const el = document.getElementById('p' + n); if (el) el.classList.toggle('hecha', ok);
+  }));
+  $('#barra').style.width = (hechas / total * 100) + '%';
+  $('#cuenta').textContent = `${hechas} de ${total} respondidas`;
+}
+
+function simple([num, texto, pista, tipo]) {
+  const d = document.createElement('div');
+  d.className = 'preg'; d.id = 'p' + num;
+  d.innerHTML = `<label for="r${num}"><span class="num">${num}.</span>${texto}</label>` + (pista ? `<div class="pista">${pista}</div>` : '');
+  const campo = document.createElement(tipo === 'l' ? 'textarea' : 'input');
+  campo.id = 'r' + num; campo.value = datos[num] || '';
+  campo.addEventListener('input', () => { datos[num] = campo.value; guardar(); });
+  d.appendChild(campo);
+  return d;
+}
+
+function lista(it) {
+  const d = document.createElement('div');
+  d.className = 'preg lista' + (it.estrella ? ' estrella' : ''); d.id = 'p' + it.num;
+  d.innerHTML = `<label><span class="num">${it.num}.</span>${it.texto}</label>` + (it.pista ? `<div class="pista">${it.pista}</div>` : '');
+  const cont = document.createElement('div'); d.appendChild(cont);
+  if (!datos[it.num] || !datos[it.num].length) datos[it.num] = Array.from({length: it.filas}, () => it.cols.map(() => ''));
+  const pintar = () => {
+    cont.innerHTML = '';
+    datos[it.num].forEach((fila, i) => {
+      const f = document.createElement('div'); f.className = 'fila';
+      f.innerHTML = `<div class="tit">${i + 1}</div>`;
+      if (datos[it.num].length > 1) {
+        const q = document.createElement('button'); q.className = 'quitar'; q.textContent = '✕ quitar';
+        q.onclick = () => { datos[it.num].splice(i, 1); guardar(); pintar(); };
+        f.appendChild(q);
+      }
+      it.cols.forEach((c, j) => {
+        const w = document.createElement('div'); w.className = 'campo';
+        w.innerHTML = `<span>${c}</span>`;
+        const inp = document.createElement('input'); inp.value = fila[j] || '';
+        inp.addEventListener('input', () => { datos[it.num][i][j] = inp.value; guardar(); });
+        w.appendChild(inp); f.appendChild(w);
+      });
+      cont.appendChild(f);
+    });
+  };
+  pintar();
+  const mas = document.createElement('button'); mas.className = 'mas'; mas.textContent = '+ Agregar otro';
+  mas.onclick = () => { datos[it.num].push(it.cols.map(() => '')); guardar(); pintar(); };
+  d.appendChild(mas);
+  return d;
+}
+
+SECCIONES.forEach(([titulo, items]) => {
+  const h = document.createElement('h2'); h.textContent = titulo; form.appendChild(h);
+  items.forEach(it => form.appendChild(Array.isArray(it) ? simple(it) : lista(it)));
+});
+
+const quien = $('#quien');
+quien.value = datos.quien || '';
+quien.addEventListener('input', () => { datos.quien = quien.value; guardar(); });
+progreso();
+
+function texto() {
+  const L = ['*RESPUESTAS CUESTIONARIO CUBRICOL*'];
+  if (datos.quien) L.push('Lo llenó: ' + datos.quien);
+  L.push('Fecha: ' + new Date().toLocaleDateString('es-CO'));
+  SECCIONES.forEach(([titulo, items]) => {
+    L.push('', '*' + titulo.toUpperCase() + '*');
+    items.forEach(it => {
+      if (Array.isArray(it)) {
+        L.push(`${it[0]}. ${it[1]}: ${(datos[it[0]] || '').trim() || '—'}`);
+      } else {
+        L.push(`${it.num}. ${it.texto.replace('⭐ ', '')}:`);
+        const filas = (datos[it.num] || []).filter(f => f.some(v => (v || '').trim()));
+        if (!filas.length) L.push('   —');
+        filas.forEach((f, i) => L.push(`   ${i + 1}) ` + it.cols.map((c, j) => `${c}: ${(f[j] || '').trim() || '—'}`).join(' | ')));
+      }
+    });
+  });
+  return L.join('\n');
+}
+
+function aviso(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); setTimeout(() => a.classList.remove('ver'), 2500); }
+
+$('#copiar').onclick = async () => {
+  try { await navigator.clipboard.writeText(texto()); aviso('Copiado. Péguenlo en el chat de WhatsApp.'); }
+  catch { const t = document.createElement('textarea'); t.value = texto(); document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); aviso('Copiado. Péguenlo en el chat de WhatsApp.'); }
+};
+$('#wpp').onclick = () => {
+  window.location.href = 'https://wa.me/?text=' + encodeURIComponent(texto());
+};
+</script>
+</body>
+</html>
