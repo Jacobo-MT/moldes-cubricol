@@ -429,3 +429,9 @@ select.cu-in { background: var(--hoja); }
 .es-lista span { font-size: 1.05rem; line-height: 1.25; }
 .es-lista small { display: block; color: #5b656c; font-size: .85rem; }
 .es-lista em { font: 700 1.7rem/1 var(--f-num); font-style: normal; color: var(--rojo); white-space: nowrap; }
+.es-sub { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 12px; }
+.es-sub button { display: flex; align-items: center; gap: 6px; border: 2px solid var(--linea); background: var(--hoja); border-radius: 12px; padding: 8px 6px; font-weight: 700; font-size: .85rem; line-height: 1.1; text-align: left; min-height: 48px; }
+.es-sub button span { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fondo); font: 700 .85rem var(--f-num); }
+.es-sub button[aria-current] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.es-sub button[aria-current] span { background: var(--rojo); }
+.es-sig { margin-top: 12px; width: 100%; }
