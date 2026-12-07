@@ -33,7 +33,7 @@ function esCalcular() {
     { k: 'pico', nombre: 'Tubo del pico', cant: 1, largo: pico, nota: 'con el plástico soldado arriba; no va atornillado', aprox: true },
     { k: 'centro', nombre: 'Tubo del centro', cant: 1, largo: 40, nota: 'con resorte por dentro; platinas abajo', aprox: true },
     { k: 'pata', nombre: 'Pata grande + mini pata', cant: 4, largo: null, nota: 'el alto lo pide el cliente' },
-    { k: 'pata', nombre: 'Deslizador', cant: 4, largo: 5, nota: 'con plástico transparente por dentro', aprox: true },
+    { k: 'pata', nombre: 'Deslizador', cant: 4, largo: 5, nota: 'con plástico transparente por dentro y su platina semirredonda', aprox: true },
   ];
   g.herraje = [
     ['Tornillos grandes', 21, 'centro de las 12 X (8 de afuera y 4 de adentro), 8 uniones con la platina en L y 1 del resorte'],
@@ -44,6 +44,7 @@ function esCalcular() {
     ['Platinas en L', 8, '2 por lado, arriba y abajo de la unión del medio'],
     ['Platinas del centro', 8, '4 en el tubo de 40 (abajo) y 4 en la pieza de arriba'],
     ['Platina semirredonda de pata', 4, 'arriba de cada pata'],
+    ['Platina semirredonda del deslizador', 4, 'en cada deslizador: ahí se atornillan las X por abajo'],
     ['Platina de pie rectangular', 4, 'soldada abajo de cada mini pata'],
     ['Pines en V', 8, '2 por pata: arriba sujeta, abajo da el alto'],
     ['Tapones de cruceta', 48, 'las 2 puntas de los 24 tubos'],
@@ -279,7 +280,9 @@ function esDesl(u) {
   s += `<line x1="150" y1="${yd + 14}" x2="40" y2="${yd + 80}" stroke="#14181b" stroke-width="16"/><line x1="150" y1="${yd + 14}" x2="40" y2="${yd + 80}" stroke="${ES_COL.ext}" stroke-width="13"/>`;
   s += `<line x1="190" y1="${yd + 14}" x2="300" y2="${yd + 80}" stroke="#14181b" stroke-width="16"/><line x1="190" y1="${yd + 14}" x2="300" y2="${yd + 80}" stroke="${ES_COL.ext}" stroke-width="13"/>`;
   s += `<rect x="140" y="${yd - 18}" width="60" height="36" rx="3" fill="#5b656c" stroke="#14181b"/><rect x="146" y="${yd - 18}" width="48" height="36" fill="#bfe3f5" opacity=".7"/>`;
-  s += eCab(140, yd + 8, false) + eCab(200, yd + 8, false);
+  s += `<path d="M140 ${yd - 4} h-6 a12 12 0 0 0 0 24 h6z" fill="#d6dbe0" stroke="#14181b"/><path d="M200 ${yd - 4} h6 a12 12 0 0 1 0 24 h-6z" fill="#d6dbe0" stroke="#14181b"/>`;
+  s += eCab(134, yd + 8, false) + eCab(206, yd + 8, false);
+  if (u > .5) s += eT(70, yd - 50, 'platina semirredonda', { fs: 12, c: '#d9232a', b: 1 }) + eF(80, yd - 44, 128, yd);
   s += eT(265, yd - 22, '≈5 cm', { fs: 14, b: 1 });
   s += eT(170, yd - 28, 'plástico transparente', { fs: 12, c: '#2f6f9a', b: 1 });
   s += eT(75, yd + 112 > 320 ? yd + 60 : yd + 112, 'abajo de las X', { fs: 12 });
@@ -293,12 +296,13 @@ function esContorno(u, modo = 'llega') {
   let s = `<rect x="${P - 10}" y="40" width="20" height="280" fill="${ES_COL.pata}" stroke="#14181b"/>`;
   s += `<path d="M${P + 10} ${yA - 12} h8 a12 12 0 0 1 0 24 h-8z" fill="#d6dbe0" stroke="#14181b"/>`;
   s += `<rect x="${P - 16}" y="${yB - 12}" width="32" height="24" rx="3" fill="#5b656c" stroke="#14181b"/>`;
+  s += `<path d="M${P + 16} ${yB - 12} h2 a12 12 0 0 1 0 24 h-2z" fill="#d6dbe0" stroke="#14181b"/>`;
   const tubo = (x1, y1, x2, y2, front) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#14181b" stroke-width="16" stroke-linecap="round" opacity="${front ? 1 : .55}"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ES_COL.ext}" stroke-width="13" stroke-linecap="round" opacity="${front ? 1 : .5}"/>`;
   // el de atrás (sale de abajo) y el de adelante (sale de arriba)
   s += tubo(P + 20 + dx, yB, xF + dx, yA, false);
   s += tubo(P + 20 + dx, yA, xF + dx, yB, true);
   s += eCab(P + 28 + dx, yA, false) + eCab(P + 28 + dx, yB, false, .45);
-  if (modo === 'llega') { s += eT(200, 30, 'platina semirredonda de la pata', { fs: 13 }); if (u > .8) s += eT(200, 185, 'arriba: la platina · abajo: el deslizador', { fs: 12 }); }
+  if (modo === 'llega') { s += eT(200, 30, 'platina semirredonda de la pata', { fs: 13 }); if (u > .8) s += eT(200, 185, 'abajo: la platina semirredonda del deslizador', { fs: 12 }); }
   if (modo === 'lados') {
     s += eT(230, 40, 'adelante: tornillo por adelante', { fs: 13, b: 1, c: '#d9232a' }) + eF(160, 46, P + 34, yA - 4);
     s += eT(230, 190, 'atrás: tornillo por atrás', { fs: 13, b: 1, c: '#5b656c' }) + eF(150, 184, P + 34, yB + 6, '#5b656c');
@@ -480,11 +484,11 @@ const ES_ARMAR = [
     { t: `<b>Pin de arriba</b>: al subir la estructura, sale y la sostiene. Para guardarla, se oprime.`, anim: { dur: 5000, f: u => esPata(u, 'arriba') }, alto: true },
   ] },
   { t: 'Deslizador', c: g => [
-    { t: `Un tubito de <b>≈5</b> con <b>plástico transparente</b> por dentro.`, svg: () => esDesl(0), alto: true },
-    { t: `Se mete en la pata y se atornilla a la <b>parte de abajo de las X</b>. Así corre y la deja abrir.`, anim: { dur: 5000, f: u => esDesl(u) }, alto: true },
+    { t: `Un tubito de <b>≈5</b> con <b>plástico transparente</b> por dentro y una <b>platinita semirredonda</b> como la de arriba de la pata.`, svg: () => esDesl(0), alto: true },
+    { t: `Se mete en la pata y las X se atornillan <b>abajo, en su platinita semirredonda</b>. Así corre y la deja abrir.`, anim: { dur: 5000, f: u => esDesl(u) }, alto: true },
   ] },
   { t: 'Contorno', c: g => [
-    { t: `Arriba, la X va a la <b>platina semirredonda</b> de la pata; abajo, al <b>deslizador</b>.`, anim: { dur: 4500, f: u => esContorno(u, 'llega') } },
+    { t: `Arriba, la X va a la <b>platina semirredonda</b> de la pata; abajo, a la <b>platina semirredonda del deslizador</b>, que es la que corre.`, anim: { dur: 4500, f: u => esContorno(u, 'llega') } },
     { t: `El tubo de <b>adelante</b> se atornilla <b>por adelante</b>; el de <b>atrás</b>, <b>por atrás</b>.`, svg: () => esContorno(1, 'lados') },
     { t: `<b>Todos los tornillos mirando hacia adentro.</b>`, svg: () => esContorno(1, 'adentro') },
     { t: `El tubo que sobresale adelante, <b>siempre del mismo lado</b> en toda la estructura.`, anim: { dur: 5000, f: u => esRegla(u) } },
