@@ -17,7 +17,7 @@ const PROYECTOS = [
 ];
 
 const MODULOS = [
-  { id: 'estructura', t: 'Estructura', d: 'Medidas de tubos, patas y crucetas', c: 'azul', listo: false,
+  { id: 'estructura', t: 'Estructura', d: 'Cortes de tubos, tornillos y armado', c: 'azul', listo: true,
     ico: '<path d="M4 21V9l8-6 8 6v12M4 9h16M8 21v-8h8v8M12 3v18"/>' },
   { id: 'cortes', t: 'Carpa y sus cortes', d: 'Moldes, curva, patas y rollo', c: 'rojo', listo: true,
     ico: '<path d="M3 20V13Q8 12 12 4Q16 12 21 13V20Z"/><path d="M6 20l3-7M18 20l-3-7"/>' },
@@ -68,6 +68,7 @@ const clicInicio = e => {
     if (id === 'cortes') ir('carpa');
     else if (id === 'catalogo') ir('proyectos');
     else if (id === 'cotizar') ir('cuentas');
+    else if (id === 'estructura') ir('estructura');
     else { m.classList.remove('nada'); void m.offsetWidth; m.classList.add('nada'); }
   } else if (r) abrirRender(r.dataset.render);
   else if (i) ir(i.dataset.ir);

@@ -420,3 +420,12 @@ select.cu-in { background: var(--hoja); }
 .cu-fila:has(> select) { grid-template-columns: 1fr auto; row-gap: 6px; padding-bottom: 8px; border-bottom: 1px dashed var(--linea); }
 .cu-bienv { display: grid; gap: 8px; }
 .cu-bienv p { margin: 0; }
+
+/* Estructura: lista de cortes y tornillería */
+.es-tam { grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
+.es-lista { display: grid; gap: 8px; margin: 4px 0 12px; }
+.es-lista > div { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: center; background: var(--hoja); border: 1px solid var(--linea); border-radius: 14px; padding: 12px 14px; }
+.es-lista i { width: 14px; height: 40px; border-radius: 4px; }
+.es-lista span { font-size: 1.05rem; line-height: 1.25; }
+.es-lista small { display: block; color: #5b656c; font-size: .85rem; }
+.es-lista em { font: 700 1.7rem/1 var(--f-num); font-style: normal; color: var(--rojo); white-space: nowrap; }

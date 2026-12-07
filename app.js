@@ -338,8 +338,8 @@ function ir(v, desdeAtras = false) {
   cerrarMenu();
   $$('.vista[id^="v-"]').forEach(s => { s.hidden = s.id !== 'v-' + v; });
   $$('#tabs button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  $('#tabs').hidden = v === 'inicio' || v === 'proyectos' || v === 'cochera' || v === 'glamping' || v === 'bolso' || v === 'tres' || v === 'cuentas';
-  $('#pillCarpa').textContent = v === 'inicio' || v === 'proyectos' ? 'Elegir carpa' : v === 'cochera' ? cocheraNombre() : v === 'glamping' ? 'Glamping 3 × 3,90' : v === 'bolso' ? 'Bolsito' : v === 'tres' ? tpNombre() : v === 'cuentas' ? 'Cuentas' : `Plegable ${tam()}`;
+  $('#tabs').hidden = v === 'inicio' || v === 'proyectos' || v === 'cochera' || v === 'glamping' || v === 'bolso' || v === 'tres' || v === 'cuentas' || v === 'estructura';
+  $('#pillCarpa').textContent = v === 'inicio' || v === 'proyectos' ? 'Elegir carpa' : v === 'cochera' ? cocheraNombre() : v === 'glamping' ? 'Glamping 3 × 3,90' : v === 'bolso' ? 'Bolsito' : v === 'tres' ? tpNombre() : v === 'cuentas' ? 'Cuentas' : v === 'estructura' ? `Estructura ${ES.tam}×${ES.tam}` : `Plegable ${tam()}`;
   $('#btnRender').hidden = !RENDERS[v];
   document.body.classList.toggle('en-inicio', v === 'inicio');
   if (v === 'inicio' && typeof pintarInicio === 'function') pintarInicio();
@@ -350,6 +350,7 @@ function ir(v, desdeAtras = false) {
   if (v === 'bolso') pintarBolso(); else if (typeof boParar === 'function') boParar();
   if (v === 'cuentas' && typeof pintarCuentas === 'function') pintarCuentas();
   if (v === 'tres') pintarTres(); else if (typeof tpParar === 'function') tpParar();
+  if (v === 'estructura') pintarEstructura(); else if (typeof esParar === 'function') esParar();
   window.scrollTo(0, 0);
 }
 
